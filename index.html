@@ -1175,12 +1175,22 @@ html.lt.accent-light .ck input[type="checkbox"]:checked {
 }
 .hpill {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 6px 13px;
   border-radius: 99px;
   border: 1.5px solid var(--hero-m);
+  background: none;
   color: var(--hero-t);
+  font: inherit;
   font-size: 12.5px;
   font-weight: 600;
+  cursor: pointer;
+}
+.hpill svg {
+  width: 14px;
+  height: 14px;
 }
 .hn {
   margin: 12px 0 0;
@@ -2385,6 +2395,7 @@ const IC = {
   r: "m9 18 6-6-6-6",
   car: "M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2M9 17h6M7 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM17 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",
   clock: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6v6l4 2",
+  chev: "M9 18l6-6-6-6",
   hourglass: "M5 22h14M5 2h14M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2",
   up: "M7 7h10v10M7 17 17 7",
   down: "M7 7l10 10M17 7v10H7",
@@ -2800,9 +2811,13 @@ const V = {
       priv().filter((r) => r.data === x).reduce((s, r) => s + r.valor, 0) +
       (D.uber[x] || 0) +
       ((D.app99 || {})[x] || 0);
-    /* gráfico da semana atual (segunda a domingo): corridas concluídas + Uber + 99 */
-    const wa = addD(t, -((pd(t).getDay() + 6) % 7)),
-      wd = [...Array(7)].map((_, i) => addD(wa, i)),
+    /* gráfico: semana atual (segunda a domingo) ou mês atual; corridas concluídas + Uber + 99 */
+    const per = S.per === "mes" ? "mes" : "sem",
+      wa = addD(t, -((pd(t).getDay() + 6) % 7)),
+      wd =
+        per === "sem"
+          ? [...Array(7)].map((_, i) => addD(wa, i))
+          : [...Array(new Date(+t.slice(0, 4), +t.slice(5, 7), 0).getDate())].map((_, i) => t.slice(0, 8) + p2(i + 1)),
       wv = wd.map(gd),
       wtot = wv.reduce((s, v) => s + v, 0),
       nice = (m) => {
@@ -2812,18 +2827,16 @@ const V = {
         return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
       },
       topo = nice(Math.max(...wv, 0)),
-      DSS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"],
+      DSS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"],
       ticks = [0, 1, 2, 3, 4]
         .map((i) => `<span style="bottom:${i * 25}%">R$ ${((topo * i) / 4).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}</span>`)
         .join(""),
       barras = wd
         .map(
           (x, i) =>
-            `<button type="button" class="d-bar ${x === t ? "now" : ""}" onclick="S.day='${x}';S.ag='dia';go('agenda')" aria-label="${DSS[i]}: ${brl(wv[i])}"><div class="d-bt" style="--h:${wv[i] > 0 ? Math.max((wv[i] / topo) * 100, 2) : 0}%">${wv[i] > 0 ? `<u>${brl(wv[i])}</u>` : ""}<i></i></div><span>${DSS[i]}</span></button>`,
+            `<button type="button" class="d-bar ${x === t ? "now" : ""}" onclick="S.day='${x}';S.ag='dia';go('agenda')" aria-label="${DSS[pd(x).getDay()]} ${fd(x)}: ${brl(wv[i])}"><div class="d-bt" style="--h:${wv[i] > 0 ? Math.max((wv[i] / topo) * 100, 2) : 0}%">${wv[i] > 0 && per === "sem" ? `<u>${brl(wv[i])}</u>` : ""}<i></i></div><span>${per === "sem" ? DSS[pd(x).getDay()] : (+x.slice(8) === 1 || +x.slice(8) % 5 === 0 || x === t ? +x.slice(8) : "")}</span></button>`,
         )
-        .join(""),
-      pw = wd.map((x) => gd(addD(x, -7))).reduce((s, v) => s + v, 0),
-      dl = pw > 0 ? Math.round(((wtot - pw) / pw) * 100) : null;
+        .join("");
     /* histórico: as que ainda vão acontecer (mais próxima primeiro) e as que já foram (mais recente primeiro) */
     const agora = t + hm,
       futuras = D.rides.filter((r) => r.data + r.hora >= agora).sort(byT),
@@ -2834,7 +2847,7 @@ const V = {
       hist = `<div class="history-grid">${bloco("Ainda vão acontecer", futuras, "Nenhuma corrida agendada.")}${bloco("Já foram", passadas, "Nenhuma corrida anterior.")}</div>`;
     return `<div class="ph phd"><div><h1>${sd}, ${esc(D.cfg.nome)}!</h1><p class="sub">${(d=>d.charAt(0).toUpperCase()+d.slice(1))(now.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }))}</p></div></div>
 <div class="grid g4"><div class="gl kpi"><div class="kh"><span>Próxima corrida</span><i class="ki">${ic("clock")}</i></div><b>${nx ? nx.hora : "—"}</b><span>${nx ? (nx.data === t ? "Hoje" : fs(nx.data)) + " · " + esc(nx.nome) : "Nada agendado"}</span></div><div class="gl kpi"><div class="kh"><span>Corridas hoje</span><i class="ki">${ic("car")}</i></div><b>${hoje.length}</b></div><div class="gl kpi"><div class="kh"><span>Ganho hoje</span><i class="ki">${ic("money")}</i></div><b>${brl(ganho)}</b></div><div class="gl kpi"><div class="kh"><span>Falta receber</span><i class="ki">${ic("hourglass")}</i></div><b>${brl(pend)}</b></div></div>
-<div class="grid"><div class="gl hero"><div class="d-ch"><div><span class="hl">Ganhos da semana</span><div class="hv">${brl(wtot)}${dl !== null ? `<span class="hchip">${ic(dl >= 0 ? "up" : "down")}${Math.abs(dl)}%</span>` : ""}</div></div><span class="hpill">Semana atual</span></div><div class="d-plot"><div class="d-yax">${ticks}</div><div class="d-cols">${barras}</div></div><p class="hn">Toque numa barra para abrir o dia${dl !== null ? " · variação em relação à semana passada" : ""}</p></div></div>
+<div class="grid"><div class="gl hero"><div class="d-ch"><div><span class="hl">${per === "sem" ? "Ganhos da semana" : "Ganhos de " + pd(t).toLocaleDateString("pt-BR", { month: "long" })}</span><div class="hv">${brl(wtot)}</div></div><button type="button" class="hpill" onclick="S.per=S.per==='mes'?'sem':'mes';render()" aria-label="Trocar entre a semana atual e o mês atual">${per === "sem" ? "Semana atual" : "Este mês"}${ic("chev")}</button></div><div class="d-plot"><div class="d-yax">${ticks}</div><div class="d-cols" style="grid-template-columns:repeat(${wd.length},minmax(0,1fr));gap:${per === "sem" ? 8 : 3}px">${barras}</div></div><p class="hn">Toque numa barra para abrir o dia</p></div></div>
 ${hist}`;
   },
   agenda() {
